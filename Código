@@ -1,0 +1,89 @@
+import openai
+
+# -------------------------------
+# Configuração da API OpenAI
+# -------------------------------
+openai.api_key = "SUA_CHAVE_API_OPENAI"  # Substitua pela sua chave
+
+# -------------------------------
+# Histórico da sessão
+# -------------------------------
+historico = [
+    {"role": "system", "content": "Você é um assistente financeiro amigável, que responde perguntas sobre contas, investimentos, empréstimos e gastos de forma clara e simples."}
+]
+
+# -------------------------------
+# Função para cálculos simples
+# -------------------------------
+def simular_parcela(valor, juros, meses):
+    """
+    Calcula parcela mensal de um empréstimo simples com juros compostos.
+    """
+    juros_mensal = juros / 100
+    parcela = valor * ( (1 + juros_mensal) ** meses * juros_mensal) / ((1 + juros_mensal) ** meses - 1)
+    return parcela
+
+# -------------------------------
+# Função de interação com o ChatGPT
+# -------------------------------
+def enviar_pergunta(pergunta):
+    global historico
+    historico.append({"role": "user", "content": pergunta})
+
+    resposta = openai.ChatCompletion.create(
+        model="gpt-3.5-turbo",
+        messages=historico
+    )
+    texto_resposta = resposta.choices[0].message['content']
+    historico.append({"role": "assistant", "content": texto_resposta})
+    return texto_resposta
+
+# -------------------------------
+# Função para detectar pedidos de simulação
+# -------------------------------
+def tratar_simulacao(pergunta):
+    """
+    Detecta se a pergunta é sobre cálculo de parcelas.
+    Retorna a resposta do cálculo ou None.
+    """
+    try:
+        if "parcela" in pergunta.lower():
+            # Exemplo simples: "Simule uma parcela de 1000 reais por 12 meses com 2% de juros"
+            partes = pergunta.replace("%", "").split()
+            valor = None
+            meses = None
+            juros = None
+            for i, p in enumerate(partes):
+                if p.lower() == "reais" and i > 0:
+                    valor = float(partes[i-1])
+                if p.lower() in ["meses", "mes"] and i > 0:
+                    meses = int(partes[i-1])
+                if "juros" in p.lower() and i > 0:
+                    juros = float(partes[i-1])
+            if valor is not None and meses is not None and juros is not None:
+                parcela = simular_parcela(valor, juros, meses)
+                return f"O valor da parcela mensal será aproximadamente R$ {parcela:.2f}."
+    except:
+        return None
+    return None
+
+# -------------------------------
+# Loop de interação
+# -------------------------------
+print("Bem-vindo ao Assistente Financeiro! Digite 'sair' para encerrar.\n")
+
+while True:
+    pergunta = input("Você: ")
+    if pergunta.lower() in ["sair", "fim"]:
+        print("Encerrando atendimento. Até logo!")
+        break
+
+    # Primeiro, tenta detectar se é uma simulação
+    resposta_simulacao = tratar_simulacao(pergunta)
+    if resposta_simulacao:
+        print("Assistente:", resposta_simulacao)
+        continue
+
+    # Caso não seja simulação, envia para ChatGPT
+    resposta = enviar_pergunta(pergunta)
+    print("Assistente:", resposta)
